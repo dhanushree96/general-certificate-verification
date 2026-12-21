@@ -1,1 +1,0 @@
-{"root":["./src/app.tsx","./src/main.tsx","./src/vite-env.d.ts","./src/components/certificatecard.tsx","./src/components/layout.tsx","./src/components/ocrresultpanel.tsx","./src/components/provenancetimeline.tsx","./src/components/verificationsteps.tsx","./src/lib/api.ts","./src/pages/dashboardpage.tsx","./src/pages/loginpage.tsx","./src/pages/verifypage.tsx"],"version":"5.6.3"}
