@@ -28,6 +28,7 @@ services:
       S3_SECRET_KEY: minioadmin
       S3_BUCKET: certverify
       ML_SERVICE_URL: http://ml-service:8001
+      ML_SERVICE_TIMEOUT: "2.0"
     depends_on:
       db:
         condition: service_healthy
@@ -40,8 +41,16 @@ services:
     build: ./ml-service
     ports:
       - "8001:8001"
-    profiles:
-      - ml
+    environment:
+      ML_MODEL_PATH: /app/model.onnx
+      ML_METADATA_PATH: /app/model_metadata.json
+      ML_ALLOW_HEURISTIC_FALLBACK: "false"
+    healthcheck:
+      test: ["CMD-SHELL", "python -c \"import urllib.request; urllib.request.urlopen('http://127.0.0.1:8001/health').read()\""]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
 
   frontend:
     build: ./frontend

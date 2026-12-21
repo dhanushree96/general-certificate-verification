@@ -11,7 +11,7 @@ Multi-tenant certificate and identity-document verification platform. Institutio
 └─────────────┘     └──────┬──────┘     └─────────────┘
                            │
                     ┌──────▼──────┐
-                    │ ML Service  │  (Phase 3)
+                    │ ML Service  │  (Phase 3 · ResNet18 ONNX)
                     │  FastAPI    │
                     └─────────────┘
 ```
@@ -36,6 +36,7 @@ docker compose up --build
 - **Frontend:** http://localhost:5173
 - **API:** http://localhost:8000
 - **API Docs:** http://localhost:8000/docs
+- **ML Service:** http://localhost:8001/health
 
 ### Local Development
 
@@ -43,10 +44,19 @@ docker compose up --build
 ```bash
 cd api
 pip install -r requirements.txt
-# Start PostgreSQL locally, then:
+# Start PostgreSQL locally (or auto-falls back to SQLite), then:
 alembic upgrade head
 python -m app.scripts.seed
 uvicorn app.main:app --reload
+```
+
+**ML Service (Phase 3):**
+```bash
+cd ml-service
+pip install -r requirements.txt
+# Optional: train & export model.onnx from scratch (requires requirements-train.txt)
+# python train_export_onnx.py
+uvicorn main:app --host 127.0.0.1 --port 8001 --reload
 ```
 
 **Frontend:**
@@ -65,22 +75,48 @@ npm run dev
 
 After seeding, certificate IDs are printed in the API logs. You can also find them in the admin dashboard after login.
 
-## API Endpoints (Phase 1)
+## API Endpoints (Phase 1 & Phase 2)
 
 | Method | Path | Auth | Description |
 |--------|------|------|-------------|
 | POST | `/api/v1/auth/login` | — | JWT login |
 | POST | `/api/v1/certificates` | tenant_admin | Issue certificate |
 | GET | `/api/v1/certificates` | tenant_admin | List certificates |
-| GET | `/api/v1/certificates/{cert_number}/verify` | public | Verify certificate |
+| GET | `/api/v1/certificates/{cert_number}/verify` | public | Verify certificate via ID / QR (`?method=qr`) |
+| POST | `/api/v1/verify/upload` | public | Upload document (PNG/JPG/PDF) for EasyOCR + rule-based verification |
+| GET | `/api/v1/verify/{verification_id}` | public | Retrieve verification detail, OCR fields, and document metadata |
 | GET | `/api/v1/tenants/{slug}/verifications` | tenant | Activity ledger |
 | GET | `/api/v1/tenants/{slug}/usage` | tenant_admin | Usage metering |
+
+### Phase 2 & 3 Verification Flow (Document Upload + EasyOCR + ML Forgery Detection)
+
+1. Upload a certificate or ID scan (`PNG`, `JPG`, `JPEG`, or `PDF`, up to 10 MB) at `/` under **Document Upload + OCR** or via `POST /api/v1/verify/upload`.
+2. **EasyOCR** extracts text lines, per-line confidence scores, and structured fields (`doc_type`, `id_number`, `name`, `issuer`, `cert_type`, `issue_date`, `dob`). PDF uploads are rasterized page-by-page using `pypdfium2`.
+3. **ML Forgery Service** (`ml-service` on port `8001`) runs ResNet18 ONNX Runtime inference via `POST /predict` (with a 2s non-blocking API timeout and graceful fallback if offline) and returns a normalized `risk_score` in `[0.0, 1.0]` (`< 0.35` genuine, `0.35–0.69` suspicious/escalated, `>= 0.70` forged).
+4. Rule-based validation checks OCR readability & confidence, document ID formats (Certificate ID, Aadhaar, PAN), required fields, date sanity, anomaly keywords, ML risk thresholds, and cross-checks holder/issuer/issue-date against issued certificate records.
+5. Verification activity and uploaded document metadata are recorded on the hash-chained `verifications` and `documents` tables.
+
+### ML Microservice Endpoints & Environment Variables (`ml-service`)
+
+| Method | Path | Description |
+|--------|------|-------------|
+| GET | `/health` | Reports ONNX Runtime availability, model load status, active mode, and metadata |
+| POST | `/predict` | Accepts multipart `file` (PNG/JPG/PDF) or raw image bytes; returns `risk_score`, `label`, `confidence`, `probabilities`, `model_version`, `mode`, and `latency_ms` |
+
+**Training / ONNX Export (`ml-service/train_export_onnx.py`):**
+- Uses PyTorch + `torchvision` ResNet18; loads real `genuine/` & `forged/` image folders when `--data-dir` is given, or falls back to a reproducible synthetic augmentation dataset (tampered crops, copy-move/splice artifacts, blur/JPEG double-recompression, font/border shifts).
+- Exports `ml-service/model.onnx`, validates the ONNX graph, and verifies numerical parity against ONNX Runtime.
+- **Limitation:** The bundled `model.onnx` baseline is trained on synthetic certificate tamper augmentations; fine-tune with `--data-dir` on real forged/genuine documents before production enforcement.
+
+**Environment Variables:**
+- API service: `ML_SERVICE_URL` (default `http://localhost:8001`, Docker `http://ml-service:8001`), `ML_SERVICE_TIMEOUT` (default `2.0` seconds)
+- ML service: `ML_MODEL_PATH` (default `./model.onnx`), `ML_METADATA_PATH` (default `./model_metadata.json`), `ML_MODEL_VERSION` (default `resnet18-onnx-v1.0`), `ML_ALLOW_HEURISTIC_FALLBACK` (default `false`; returns HTTP `503` if model missing unless enabled)
 
 ## Phases
 
 - [x] **Phase 1:** Core issuance + verification (JWT auth, QR codes, public verify, hash-chained audit log)
-- [ ] **Phase 2:** Document upload + OCR (EasyOCR, rule-based checks)
-- [ ] **Phase 3:** ML forgery detection microservice (ResNet18, ONNX export)
+- [x] **Phase 2:** Document upload + OCR (EasyOCR, rule-based checks)
+- [x] **Phase 3:** ML forgery detection microservice (ResNet18, ONNX export)
 - [ ] **Phase 4:** Multi-tenant polish (branding, rate limiting, RBAC)
 - [ ] **Phase 5:** Production deployment (Render/AWS)
 
@@ -95,7 +131,7 @@ After seeding, certificate IDs are printed in the API logs. You can also find th
 │       ├── schemas/  Pydantic schemas
 │       └── services/ Business logic
 ├── frontend/         React + Vite + Tailwind
-├── ml-service/       Forgery detection (stub)
+├── ml-service/       ML forgery detection (FastAPI + ResNet18 ONNX)
 └── docker-compose.yml
 ```
 

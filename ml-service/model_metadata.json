@@ -1,0 +1,38 @@
+{
+  "model_version": "resnet18-onnx-v1.0",
+  "architecture": "resnet18",
+  "pretrained_backbone": true,
+  "trained_on": "synthetic",
+  "classes": {
+    "0": "genuine",
+    "1": "forged"
+  },
+  "input_size": [
+    224,
+    224
+  ],
+  "normalization": {
+    "mean": [
+      0.485,
+      0.456,
+      0.406
+    ],
+    "std": [
+      0.229,
+      0.224,
+      0.225
+    ]
+  },
+  "train_samples": 240,
+  "val_samples": 60,
+  "best_val_accuracy": 1.0,
+  "last_val_roc_auc": 1.0,
+  "parity": {
+    "max_abs_logit_diff": 3.34e-06,
+    "max_abs_prob_diff": 3e-08,
+    "label_agreement": 1.0
+  },
+  "exported_at_utc": "2026-12-21T11:01:14Z",
+  "training_seconds": 170.42,
+  "notes": "Synthetic augmentation baseline; fine-tune with --data-dir on real labeled genuine/forged certificates for production accuracy."
+}

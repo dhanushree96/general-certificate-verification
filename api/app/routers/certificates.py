@@ -1,3 +1,5 @@
+from typing import Optional
+
 from fastapi import APIRouter, Depends, Request
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -78,10 +80,12 @@ async def get_cert(cert_number: str, db: AsyncSession = Depends(get_db)):
 async def verify_cert(
     cert_number: str,
     request: Request,
+    method: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
 ):
     steps: list[VerificationStep] = []
     client_ip = request.client.host if request.client else None
+    ver_method = VerificationMethod.qr if method == "qr" else VerificationMethod.id_lookup
 
     steps.append(VerificationStep(step="lookup", status="running", detail="Searching issuer records"))
     result = await db.execute(
@@ -96,12 +100,13 @@ async def verify_cert(
         verification = await create_verification_log(
             db,
             certificate_id=None,
-            method=VerificationMethod.id_lookup,
+            method=ver_method,
             result=VerificationResult.invalid,
             verifier_ip=client_ip,
         )
         return VerificationResponse(
             result="invalid",
+            method=ver_method.value,
             steps=steps,
             verification_id=verification.id,
         )
@@ -115,7 +120,7 @@ async def verify_cert(
     verification = await create_verification_log(
         db,
         certificate_id=cert.id,
-        method=VerificationMethod.id_lookup,
+        method=ver_method,
         result=VerificationResult.valid,
         verifier_ip=client_ip,
     )
@@ -126,6 +131,7 @@ async def verify_cert(
 
     return VerificationResponse(
         result="valid",
+        method=ver_method.value,
         certificate=_cert_to_response(cert),
         tenant=TenantResponse.model_validate(cert.tenant),
         steps=steps,

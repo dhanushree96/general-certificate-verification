@@ -39,6 +39,7 @@ async def tenant_verifications(
 
     query = (
         select(Verification, Certificate)
+        .options(selectinload(Verification.documents))
         .outerjoin(Certificate, Verification.certificate_id == Certificate.id)
         .where(Certificate.tenant_id == tenant.id)
         .order_by(Verification.created_at.desc())
@@ -48,6 +49,7 @@ async def tenant_verifications(
 
     entries = []
     for verification, cert in rows.all():
+        doc = verification.documents[0] if verification.documents else None
         entries.append(
             VerificationLogEntry(
                 id=verification.id,
@@ -59,6 +61,11 @@ async def tenant_verifications(
                 created_at=verification.created_at,
                 holder_name=cert.holder_name if cert else None,
                 cert_number=cert.cert_number if cert else None,
+                ocr_extracted=verification.ocr_extracted,
+                document_id=doc.id if doc else None,
+                doc_type=doc.doc_type.value if doc else None,
+                ocr_confidence=doc.ocr_confidence if doc else None,
+                rule_checks=doc.rule_checks if doc else None,
             )
         )
     return entries

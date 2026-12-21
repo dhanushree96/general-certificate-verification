@@ -28,12 +28,63 @@ export interface VerificationStep {
   detail: string | null
 }
 
+export interface RuleCheckResult {
+  rule: string
+  label: string
+  status: 'passed' | 'warning' | 'failed' | 'info' | string
+  detail: string
+}
+
+export interface OcrLineItem {
+  text: string
+  confidence: number
+}
+
+export interface OcrExtractionResult {
+  doc_type: string
+  id_number: string | null
+  name: string | null
+  issuer: string | null
+  cert_type: string | null
+  dob: string | null
+  issue_date: string | null
+  raw_text: string
+  lines: OcrLineItem[]
+  line_count: number
+  average_confidence: number
+  min_confidence: number
+  low_confidence_lines: number
+  engine: string
+}
+
+export interface DocumentRecord {
+  id: string
+  verification_id: string
+  storage_url: string
+  doc_type: string
+  original_filename: string | null
+  file_hash: string | null
+  content_type: string | null
+  file_size: number | null
+  ocr_confidence: number | null
+  created_at: string
+}
+
 export interface VerificationResult {
   result: string
+  method?: string | null
   certificate: Certificate | null
   tenant: Tenant | null
   steps: VerificationStep[]
   verification_id: string | null
+  ocr_extracted?: OcrExtractionResult | null
+  rule_checks?: RuleCheckResult[]
+  anomaly_flags?: string[]
+  document?: DocumentRecord | null
+  ml_risk_score?: number | null
+  ml_label?: string | null
+  ml_model_version?: string | null
+  ml_latency_ms?: number | null
 }
 
 export interface VerificationLogEntry {
@@ -46,6 +97,11 @@ export interface VerificationLogEntry {
   created_at: string
   holder_name: string | null
   cert_number: string | null
+  ocr_extracted?: Record<string, unknown> | null
+  document_id?: string | null
+  doc_type?: string | null
+  ocr_confidence?: number | null
+  rule_checks?: RuleCheckResult[] | null
 }
 
 export interface User {
@@ -92,8 +148,12 @@ export const api = {
 
   me: () => request<User>('/api/v1/auth/me'),
 
-  verify: (certNumber: string) =>
-    request<VerificationResult>(`/api/v1/certificates/${encodeURIComponent(certNumber)}/verify`),
+  verify: (certNumber: string, method?: 'id_lookup' | 'qr') => {
+    const qs = method ? `?method=${encodeURIComponent(method)}` : ''
+    return request<VerificationResult>(
+      `/api/v1/certificates/${encodeURIComponent(certNumber)}/verify${qs}`
+    )
+  },
 
   verifyUpload: (file: File, certNumber?: string, docType?: string) => {
     const formData = new FormData()
@@ -107,7 +167,6 @@ export const api = {
   },
 
   listCertificates: () => request<Certificate[]>('/api/v1/certificates'),
-
 
   createCertificate: (data: {
     holder_name: string
@@ -126,7 +185,6 @@ export const api = {
   getTenant: (slug: string) => request<Tenant>(`/api/v1/tenants/${slug}`),
 
   tenantUsage: (slug: string) =>
-
     request<{ verifications_this_month: number; plan: string; limit: number | null }>(
       `/api/v1/tenants/${slug}/usage`
     ),

@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 from datetime import datetime
-from typing import List, Optional
+from typing import Any, List, Optional
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
@@ -66,12 +66,65 @@ class VerificationStep(BaseModel):
     detail: Optional[str] = None
 
 
+class RuleCheckResult(BaseModel):
+    rule: str
+    label: str
+    status: str  # passed, warning, failed, info
+    detail: str
+
+
+class OcrLineItem(BaseModel):
+    text: str
+    confidence: float
+
+
+class OcrExtractionResult(BaseModel):
+    doc_type: str = "other"
+    id_number: Optional[str] = None
+    name: Optional[str] = None
+    issuer: Optional[str] = None
+    cert_type: Optional[str] = None
+    dob: Optional[str] = None
+    issue_date: Optional[str] = None
+    raw_text: str = ""
+    lines: List[OcrLineItem] = []
+    line_count: int = 0
+    average_confidence: float = 0.0
+    min_confidence: float = 0.0
+    low_confidence_lines: int = 0
+    engine: str = "easyocr"
+
+
+class DocumentResponse(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    verification_id: UUID
+    storage_url: str
+    doc_type: str
+    original_filename: Optional[str] = None
+    file_hash: Optional[str] = None
+    content_type: Optional[str] = None
+    file_size: Optional[int] = None
+    ocr_confidence: Optional[float] = None
+    created_at: datetime
+
+
 class VerificationResponse(BaseModel):
     result: str
+    method: Optional[str] = None
     certificate: Optional[CertificateResponse] = None
     tenant: Optional[TenantResponse] = None
     steps: List[VerificationStep] = []
     verification_id: Optional[UUID] = None
+    ocr_extracted: Optional[OcrExtractionResult] = None
+    rule_checks: List[RuleCheckResult] = []
+    anomaly_flags: List[str] = []
+    document: Optional[DocumentResponse] = None
+    ml_risk_score: Optional[float] = None
+    ml_label: Optional[str] = None
+    ml_model_version: Optional[str] = None
+    ml_latency_ms: Optional[float] = None
 
 
 class VerificationLogEntry(BaseModel):
@@ -86,6 +139,11 @@ class VerificationLogEntry(BaseModel):
     created_at: datetime
     holder_name: Optional[str] = None
     cert_number: Optional[str] = None
+    ocr_extracted: Optional[dict[str, Any]] = None
+    document_id: Optional[UUID] = None
+    doc_type: Optional[str] = None
+    ocr_confidence: Optional[float] = None
+    rule_checks: Optional[list[dict[str, Any]]] = None
 
 
 class UsageResponse(BaseModel):

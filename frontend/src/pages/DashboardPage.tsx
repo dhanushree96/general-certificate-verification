@@ -162,6 +162,47 @@ export default function DashboardPage() {
                     <dt className="text-ledger-muted text-xs">Verification ID</dt>
                     <dd className="font-mono text-xs">{selectedLog.id}</dd>
                   </div>
+                  {selectedLog.doc_type && (
+                    <div>
+                      <dt className="text-ledger-muted text-xs">Uploaded Document</dt>
+                      <dd className="font-mono text-xs uppercase">
+                        {selectedLog.doc_type}
+                        {selectedLog.ocr_confidence != null &&
+                          ` · ${Math.round(selectedLog.ocr_confidence * 100)}% OCR confidence`}
+                      </dd>
+                    </div>
+                  )}
+                  {selectedLog.ml_risk_score != null && (
+                    <div>
+                      <dt className="text-ledger-muted text-xs">ML Forgery Risk Score</dt>
+                      <dd
+                        className={`font-mono text-xs ${
+                          selectedLog.ml_risk_score >= 0.7
+                            ? 'text-ledger-flagged'
+                            : selectedLog.ml_risk_score >= 0.35
+                              ? 'text-ledger-suspicious'
+                              : 'text-ledger-verified'
+                        }`}
+                      >
+                        {selectedLog.ml_risk_score.toFixed(2)} (
+                        {selectedLog.ml_risk_score >= 0.7
+                          ? 'FORGED'
+                          : selectedLog.ml_risk_score >= 0.35
+                            ? 'SUSPICIOUS'
+                            : 'GENUINE'}
+                        )
+                      </dd>
+                    </div>
+                  )}
+                  {selectedLog.rule_checks && selectedLog.rule_checks.length > 0 && (
+                    <div>
+                      <dt className="text-ledger-muted text-xs mb-1">Rule Checks</dt>
+                      <dd className="text-xs font-mono text-zinc-300">
+                        {selectedLog.rule_checks.filter((r) => r.status === 'passed').length}/
+                        {selectedLog.rule_checks.length} passed
+                      </dd>
+                    </div>
+                  )}
                 </dl>
               </motion.div>
             ) : (
