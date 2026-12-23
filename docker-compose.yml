@@ -15,14 +15,28 @@ services:
       timeout: 5s
       retries: 5
 
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 5
+
   api:
     build: ./api
     ports:
       - "8000:8000"
     environment:
+      ENVIRONMENT: development
       DATABASE_URL: postgresql+asyncpg://certverify:certverify@db:5432/certverify
       SECRET_KEY: dev-secret-change-in-production
       FRONTEND_URL: http://localhost:5173
+      PUBLIC_VERIFY_BASE_URL: http://localhost:5173
+      CORS_ORIGINS: http://localhost:5173
+      SEED_DEMO_DATA: "true"
       S3_ENDPOINT: http://minio:9000
       S3_ACCESS_KEY: minioadmin
       S3_SECRET_KEY: minioadmin
@@ -30,12 +44,15 @@ services:
       ML_SERVICE_URL: http://ml-service:8001
       ML_SERVICE_TIMEOUT: "2.0"
       RATE_LIMIT_ENABLED: "true"
-      RATE_LIMIT_BACKEND: memory
+      RATE_LIMIT_BACKEND: redis
+      REDIS_URL: redis://redis:6379/0
       RATE_LIMIT_AUTH_REQUESTS: "10"
       RATE_LIMIT_VERIFY_REQUESTS: "30"
       RATE_LIMIT_UPLOAD_REQUESTS: "10"
     depends_on:
       db:
+        condition: service_healthy
+      redis:
         condition: service_healthy
     volumes:
       - ./api:/app
@@ -58,7 +75,9 @@ services:
       start_period: 10s
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      target: dev
     ports:
       - "5173:5173"
     environment:

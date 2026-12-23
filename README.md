@@ -131,27 +131,66 @@ After seeding, certificate IDs are printed in the API logs. You can also find th
 - **RBAC & Strict Tenant Isolation:** Roles (`platform_admin`, `tenant_admin`, `issuer`, `auditor`, `viewer`) are embedded in JWT claims and enforced via FastAPI dependencies; cross-tenant access returns `403`. The dashboard gates tabs and actions by role.
 - **Rate Limiting:** Configurable sliding-window rate limits protect `/api/v1/auth/login`, `/api/v1/certificates/{cert_number}/verify`, and `/api/v1/verify/upload`, returning `HTTP 429` with `Retry-After` headers.
 
+## Production Deployment (Phase 5)
+
+Templates with no real secrets are provided in [`.env.example`](.env.example), [`api/.env.example`](api/.env.example), [`ml-service/.env.example`](ml-service/.env.example), and [`frontend/.env.example`](frontend/.env.example).
+
+### Option A: Render Blueprint (`render.yaml`)
+1. Push the repository to GitHub/GitLab and create a **Blueprint** in Render pointing to [`render.yaml`](render.yaml).
+2. Render provisions:
+   - `certverify-db` (managed PostgreSQL; `postgres://` URLs are automatically normalized to `postgresql+asyncpg://`)
+   - `certverify-redis` (managed Key Value / Redis for `RATE_LIMIT_BACKEND=redis`)
+   - `certverify-ml` (Docker service running `ml-service` ONNX Runtime on `/health`)
+   - `certverify-api` (Docker service running `alembic upgrade head` via `preDeployCommand`, persistent disk mounted at `/var/data/uploads`)
+   - `certverify-frontend` (Static site built with `npm ci && npm run build` and SPA rewrite `/* -> /index.html`)
+3. Set the remaining `sync: false` URLs in the Render dashboard once service domains are assigned:
+   - On `certverify-frontend`: `VITE_API_URL=https://<api-service>.onrender.com` (trigger a rebuild after setting)
+   - On `certverify-api`: `FRONTEND_URL`, `PUBLIC_VERIFY_BASE_URL`, and `CORS_ORIGINS` set to `https://<frontend-service>.onrender.com`
+
+### Option B: Production Docker Compose / AWS ECS
+```bash
+cp .env.example .env
+# Edit .env with strong POSTGRES_PASSWORD, SECRET_KEY, and your HTTPS domains
+docker compose -f docker-compose.prod.yml up --build -d
+```
+- `frontend/Dockerfile` (`target: prod`) builds the React bundle and serves it via Nginx (`frontend/nginx.conf`) with SPA routing, gzip, and `/healthz`.
+- `api/Dockerfile` runs `api/start.sh` (`alembic upgrade head`, optional gated seed only when `SEED_DEMO_DATA=true`, and `uvicorn --proxy-headers`).
+- On AWS (ECS/EC2 + RDS + ElastiCache + S3), set `S3_ENDPOINT=aws` (or your endpoint), `S3_BUCKET`, `S3_REGION`, and IAM/keys, or mount an EFS volume at `UPLOAD_DIR`.
+
+### Public QR Codes & Mobile Testing
+- Newly issued certificates encode QR links using `PUBLIC_VERIFY_BASE_URL` (falling back to `FRONTEND_URL`):
+  `https://<your-domain>/verify?cert=<CERT_NUMBER>&tenant=<TENANT_SLUG>`
+- If certificates were seeded or issued before setting your production domain, regenerate stored QR codes in place:
+  ```bash
+  # Dry run first
+  PUBLIC_VERIFY_BASE_URL=https://verify.example.com python -m app.scripts.regenerate_qr --dry-run
+  # Persist updated QR codes
+  PUBLIC_VERIFY_BASE_URL=https://verify.example.com python -m app.scripts.regenerate_qr
+  ```
+- **Mobile verification:** Open the generated QR image in the certificate card or dashboard and scan with a mobile camera over HTTPS; the browser lands directly on `/verify?cert=...&tenant=...` with tenant branding applied and auto-triggers verification.
+
+### Live / Post-Deploy Update Workflow
+- **Schema changes:** Deploy API container — `preDeployCommand` / `api/start.sh` runs `alembic upgrade head` automatically before Uvicorn accepts traffic.
+- **Demo seed safety:** `SEED_DEMO_DATA` defaults to `false`; production CLI runs (`python -m app.scripts.seed`) refuse to seed demo credentials when `ENVIRONMENT=production` unless `SEED_DEMO_DATA=true` or `--force` is supplied.
+- **ML model updates:** Re-run `ml-service/train_export_onnx.py` with real `--data-dir` images, commit or mount the updated `model.onnx` + `model_metadata.json`, and redeploy `certverify-ml` independently with zero API downtime.
+
 ## Phases
 
 - [x] **Phase 1:** Core issuance + verification (JWT auth, QR codes, public verify, hash-chained audit log)
 - [x] **Phase 2:** Document upload + OCR (EasyOCR, rule-based checks)
 - [x] **Phase 3:** ML forgery detection microservice (ResNet18, ONNX export)
 - [x] **Phase 4:** Multi-tenant polish (branding, rate limiting, RBAC)
-- [ ] **Phase 5:** Production deployment (Render/AWS)
+- [x] **Phase 5:** Production deployment (Render/AWS)
 
 ## Project Structure
 
 ```
-├── api/              FastAPI backend
-│   ├── alembic/      Database migrations
-│   └── app/
-│       ├── models/   SQLAlchemy models
-│       ├── routers/  API endpoints
-│       ├── schemas/  Pydantic schemas
-│       └── services/ Business logic
-├── frontend/         React + Vite + Tailwind
+├── api/              FastAPI backend + Alembic + production start.sh
+├── frontend/         React + Vite + Tailwind (dev + Nginx prod Dockerfile)
 ├── ml-service/       ML forgery detection (FastAPI + ResNet18 ONNX)
-└── docker-compose.yml
+├── docker-compose.yml       Local development stack
+├── docker-compose.prod.yml  Production container stack
+└── render.yaml              Render Infrastructure-as-Code blueprint
 ```
 
 ## License

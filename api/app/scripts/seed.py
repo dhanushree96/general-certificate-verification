@@ -152,4 +152,14 @@ async def seed():
 
 
 if __name__ == "__main__":
+    import sys
+    from app.core.config import settings
+
+    force = "--force" in sys.argv
+    if settings.ENVIRONMENT.lower() == "production" and not (settings.SEED_DEMO_DATA or force):
+        print(
+            "Refusing to seed demo credentials in production. "
+            "Set SEED_DEMO_DATA=true or pass --force if intentional."
+        )
+        sys.exit(0)
     asyncio.run(seed())

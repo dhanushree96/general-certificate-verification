@@ -69,7 +69,7 @@ async def _call_ml_service(
     and falls back gracefully if the ML service is down or returns an error.
     """
     timeout = float(getattr(settings, "ML_SERVICE_TIMEOUT", 2.0))
-    ml_url = f"{settings.ML_SERVICE_URL.rstrip('/')}/predict"
+    ml_url = f"{settings.effective_ml_service_url}/predict"
     try:
         files = {"file": (filename, content, content_type or "application/octet-stream")}
         async with httpx.AsyncClient(timeout=timeout) as client:

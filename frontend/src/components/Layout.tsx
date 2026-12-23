@@ -1,7 +1,7 @@
 import { Outlet, Link, useLocation, useSearchParams } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { motion } from 'framer-motion'
-import { api } from '../lib/api'
+import { API_URL, api } from '../lib/api'
 
 export default function Layout() {
   const location = useLocation()
@@ -74,7 +74,7 @@ export default function Layout() {
                 </Link>
               ))}
             <a
-              href="http://localhost:8000/docs"
+              href={`${API_URL}/docs`}
               target="_blank"
               rel="noopener noreferrer"
               className="text-ledger-muted hover:text-zinc-300 transition-colors font-mono text-xs"

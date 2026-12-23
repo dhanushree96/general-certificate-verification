@@ -133,7 +133,10 @@ async def create_certificate(
     }
     file_hash = compute_file_hash(hash_data)
 
-    verify_url = f"{settings.FRONTEND_URL}/verify?cert={cert_number}&tenant={tenant.slug}"
+    verify_url = (
+        f"{settings.effective_public_verify_base_url}/verify"
+        f"?cert={cert_number}&tenant={tenant.slug}"
+    )
     qr_url = generate_qr_data_url(verify_url)
 
     certificate = Certificate(
