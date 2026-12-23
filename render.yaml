@@ -32,7 +32,7 @@ services:
     rootDir: api
     plan: free
     healthCheckPath: /health
-    preDeployCommand: alembic upgrade head
+    
     envVars:
       - key: ENVIRONMENT
         value: production
