@@ -14,7 +14,7 @@ services:
     name: certverify-ml
     runtime: docker
     rootDir: ml-service
-    plan: starter
+    plan: free
     healthCheckPath: /health
     envVars:
       - key: PORT
@@ -30,13 +30,9 @@ services:
     name: certverify-api
     runtime: docker
     rootDir: api
-    plan: starter
+    plan: free
     healthCheckPath: /health
     preDeployCommand: alembic upgrade head
-    disk:
-      name: certverify-uploads
-      mountPath: /var/data/uploads
-      sizeGB: 5
     envVars:
       - key: ENVIRONMENT
         value: production
@@ -67,7 +63,7 @@ services:
       - key: ML_SERVICE_TIMEOUT
         value: "2.0"
       - key: UPLOAD_DIR
-        value: /var/data/uploads
+        value: /tmp/uploads
       - key: S3_ENDPOINT
         value: none
       - key: FRONTEND_URL
