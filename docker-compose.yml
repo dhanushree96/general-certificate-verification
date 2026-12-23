@@ -29,6 +29,11 @@ services:
       S3_BUCKET: certverify
       ML_SERVICE_URL: http://ml-service:8001
       ML_SERVICE_TIMEOUT: "2.0"
+      RATE_LIMIT_ENABLED: "true"
+      RATE_LIMIT_BACKEND: memory
+      RATE_LIMIT_AUTH_REQUESTS: "10"
+      RATE_LIMIT_VERIFY_REQUESTS: "30"
+      RATE_LIMIT_UPLOAD_REQUESTS: "10"
     depends_on:
       db:
         condition: service_healthy

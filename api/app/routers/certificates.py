@@ -1,19 +1,20 @@
 from typing import Optional
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request, status
 from sqlalchemy import select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
 from app.db.session import get_db
-from app.models import Certificate, Tenant, User, VerificationMethod, VerificationResult
+from app.middleware.rate_limit import verify_rate_limit_dependency
+from app.models import Certificate, Tenant, User, UserRole, VerificationMethod, VerificationResult
 from app.schemas import (
     CertificateCreate,
     CertificateResponse,
     VerificationResponse,
     VerificationStep,
 )
-from app.services.auth import require_tenant_admin
+from app.services.auth import require_issuer, require_tenant_reader, resolve_authorized_tenant
 from app.services.certificate import create_certificate, create_verification_log
 
 router = APIRouter(prefix="/certificates", tags=["certificates"])
@@ -37,11 +38,23 @@ def _cert_to_response(cert: Certificate) -> CertificateResponse:
 @router.post("", response_model=CertificateResponse, status_code=201)
 async def create_cert(
     body: CertificateCreate,
-    user: User = Depends(require_tenant_admin),
+    tenant_slug: Optional[str] = None,
+    user: User = Depends(require_issuer),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(select(Tenant).where(Tenant.id == user.tenant_id))
-    tenant = result.scalar_one()
+    if tenant_slug:
+        tenant = await resolve_authorized_tenant(db, user, tenant_slug)
+    elif user.tenant_id:
+        result = await db.execute(select(Tenant).where(Tenant.id == user.tenant_id))
+        tenant = result.scalar_one_or_none()
+        if not tenant:
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Tenant not found")
+    else:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="tenant_slug query parameter is required for platform_admin",
+        )
+
     cert = await create_certificate(
         db,
         tenant=tenant,
@@ -55,14 +68,21 @@ async def create_cert(
 
 @router.get("", response_model=list[CertificateResponse])
 async def list_certs(
-    user: User = Depends(require_tenant_admin),
+    tenant_slug: Optional[str] = None,
+    user: User = Depends(require_tenant_reader),
     db: AsyncSession = Depends(get_db),
 ):
-    result = await db.execute(
-        select(Certificate)
-        .where(Certificate.tenant_id == user.tenant_id)
-        .order_by(Certificate.created_at.desc())
-    )
+    query = select(Certificate).order_by(Certificate.created_at.desc())
+    if user.role == UserRole.platform_admin:
+        if tenant_slug:
+            tenant = await resolve_authorized_tenant(db, user, tenant_slug)
+            query = query.where(Certificate.tenant_id == tenant.id)
+    else:
+        if tenant_slug:
+            await resolve_authorized_tenant(db, user, tenant_slug)
+        query = query.where(Certificate.tenant_id == user.tenant_id)
+
+    result = await db.execute(query)
     return [_cert_to_response(c) for c in result.scalars().all()]
 
 
@@ -82,6 +102,7 @@ async def verify_cert(
     request: Request,
     method: Optional[str] = None,
     db: AsyncSession = Depends(get_db),
+    _ = Depends(verify_rate_limit_dependency),
 ):
     steps: list[VerificationStep] = []
     client_ip = request.client.host if request.client else None

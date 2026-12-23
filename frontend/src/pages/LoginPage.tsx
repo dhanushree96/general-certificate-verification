@@ -72,10 +72,13 @@ export default function LoginPage() {
         </button>
       </form>
 
-      <div className="mt-8 p-4 bg-ledger-surface/50 border border-ledger-border rounded-lg text-xs text-ledger-muted font-mono">
-        <div className="text-ledger-gold mb-2">Demo credentials</div>
-        <div>admin@stanford-demo.certverify.io / demo1234</div>
-        <div>admin@techskills-demo.certverify.io / demo1234</div>
+      <div className="mt-8 p-4 bg-ledger-surface/50 border border-ledger-border rounded-lg text-xs text-ledger-muted font-mono space-y-1.5">
+        <div className="text-ledger-gold mb-1">Demo credentials (password: demo1234)</div>
+        <div>admin@stanford-demo.certverify.io · tenant_admin</div>
+        <div>admin@techskills-demo.certverify.io · tenant_admin</div>
+        <div className="pt-1 border-t border-ledger-border/60 text-zinc-400">
+          RBAC roles: platform@certverify.io · issuer@stanford-demo.certverify.io · auditor@stanford-demo.certverify.io · viewer@stanford-demo.certverify.io
+        </div>
       </div>
     </div>
   )

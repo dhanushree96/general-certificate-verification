@@ -68,25 +68,33 @@ npm run dev
 
 ## Demo Credentials
 
-| Email | Password | Tenant |
-|-------|----------|--------|
-| admin@stanford-demo.certverify.io | demo1234 | stanford |
-| admin@techskills-demo.certverify.io | demo1234 | techskills |
+| Email | Password | Role | Tenant |
+|-------|----------|------|--------|
+| admin@stanford-demo.certverify.io | demo1234 | `tenant_admin` | stanford |
+| admin@techskills-demo.certverify.io | demo1234 | `tenant_admin` | techskills |
+| platform@certverify.io | demo1234 | `platform_admin` | — (all tenants) |
+| issuer@stanford-demo.certverify.io | demo1234 | `issuer` | stanford |
+| auditor@stanford-demo.certverify.io | demo1234 | `auditor` | stanford |
+| viewer@stanford-demo.certverify.io | demo1234 | `viewer` | stanford |
 
 After seeding, certificate IDs are printed in the API logs. You can also find them in the admin dashboard after login.
 
-## API Endpoints (Phase 1 & Phase 2)
+## API Endpoints (Phases 1–4)
 
-| Method | Path | Auth | Description |
-|--------|------|------|-------------|
-| POST | `/api/v1/auth/login` | — | JWT login |
-| POST | `/api/v1/certificates` | tenant_admin | Issue certificate |
-| GET | `/api/v1/certificates` | tenant_admin | List certificates |
-| GET | `/api/v1/certificates/{cert_number}/verify` | public | Verify certificate via ID / QR (`?method=qr`) |
-| POST | `/api/v1/verify/upload` | public | Upload document (PNG/JPG/PDF) for EasyOCR + rule-based verification |
+| Method | Path | Auth / Role | Description |
+|--------|------|-------------|-------------|
+| POST | `/api/v1/auth/login` | public (rate-limited) | JWT login (`role`, `tenant_id`, `tenant_slug` claims) |
+| GET | `/api/v1/auth/me` | authenticated | Current user profile & tenant scope |
+| POST | `/api/v1/certificates` | `platform_admin`, `tenant_admin`, `issuer` | Issue certificate (tenant-scoped) |
+| GET | `/api/v1/certificates` | `platform_admin`, `tenant_admin`, `issuer`, `auditor`, `viewer` | List certificates (tenant-scoped) |
+| GET | `/api/v1/certificates/{cert_number}/verify` | public (rate-limited) | Verify certificate via ID / QR (`?method=qr`) |
+| POST | `/api/v1/verify/upload` | public (rate-limited) | Upload document (PNG/JPG/PDF) for EasyOCR + rules + ML |
 | GET | `/api/v1/verify/{verification_id}` | public | Retrieve verification detail, OCR fields, and document metadata |
-| GET | `/api/v1/tenants/{slug}/verifications` | tenant | Activity ledger |
-| GET | `/api/v1/tenants/{slug}/usage` | tenant_admin | Usage metering |
+| GET | `/api/v1/tenants` | `platform_admin` | List all tenants |
+| GET | `/api/v1/tenants/{slug}` | public | Public tenant metadata & branding config |
+| PUT/PATCH | `/api/v1/tenants/{slug}/branding` | `platform_admin`, `tenant_admin` | Update tenant branding (`display_name`, `logo_url`, colors, support email, footer) |
+| GET | `/api/v1/tenants/{slug}/verifications` | `platform_admin`, `tenant_admin`, `auditor`, `viewer` | Tenant-isolated verification activity ledger |
+| GET | `/api/v1/tenants/{slug}/usage` | `platform_admin`, `tenant_admin`, `auditor` | Tenant-isolated usage metering |
 
 ### Phase 2 & 3 Verification Flow (Document Upload + EasyOCR + ML Forgery Detection)
 
@@ -109,15 +117,26 @@ After seeding, certificate IDs are printed in the API logs. You can also find th
 - **Limitation:** The bundled `model.onnx` baseline is trained on synthetic certificate tamper augmentations; fine-tune with `--data-dir` on real forged/genuine documents before production enforcement.
 
 **Environment Variables:**
-- API service: `ML_SERVICE_URL` (default `http://localhost:8001`, Docker `http://ml-service:8001`), `ML_SERVICE_TIMEOUT` (default `2.0` seconds)
+- API service:
+  - `ML_SERVICE_URL` (default `http://localhost:8001`, Docker `http://ml-service:8001`), `ML_SERVICE_TIMEOUT` (default `2.0` seconds)
+  - `RATE_LIMIT_ENABLED` (default `true`), `RATE_LIMIT_BACKEND` (`memory` or `redis`, default `memory`), `REDIS_URL` (optional Redis URL; falls back to memory if unavailable)
+  - `RATE_LIMIT_AUTH_REQUESTS` / `RATE_LIMIT_AUTH_WINDOW_SECONDS` (default `10` / `60`)
+  - `RATE_LIMIT_VERIFY_REQUESTS` / `RATE_LIMIT_VERIFY_WINDOW_SECONDS` (default `30` / `60`)
+  - `RATE_LIMIT_UPLOAD_REQUESTS` / `RATE_LIMIT_UPLOAD_WINDOW_SECONDS` (default `10` / `60`)
 - ML service: `ML_MODEL_PATH` (default `./model.onnx`), `ML_METADATA_PATH` (default `./model_metadata.json`), `ML_MODEL_VERSION` (default `resnet18-onnx-v1.0`), `ML_ALLOW_HEURISTIC_FALLBACK` (default `false`; returns HTTP `503` if model missing unless enabled)
+
+### Phase 4 Multi-Tenant Features (Branding, Rate Limiting, RBAC)
+
+- **Tenant Branding:** Tenants can configure `display_name`, `logo_url`, `primary_color`, `accent_color`, `support_email`, and `footer_text` via `PATCH /api/v1/tenants/{slug}/branding` or the **Tenant Branding** tab in the dashboard. Public `/verify?tenant=<slug>` and QR landing views dynamically render the tenant's branding.
+- **RBAC & Strict Tenant Isolation:** Roles (`platform_admin`, `tenant_admin`, `issuer`, `auditor`, `viewer`) are embedded in JWT claims and enforced via FastAPI dependencies; cross-tenant access returns `403`. The dashboard gates tabs and actions by role.
+- **Rate Limiting:** Configurable sliding-window rate limits protect `/api/v1/auth/login`, `/api/v1/certificates/{cert_number}/verify`, and `/api/v1/verify/upload`, returning `HTTP 429` with `Retry-After` headers.
 
 ## Phases
 
 - [x] **Phase 1:** Core issuance + verification (JWT auth, QR codes, public verify, hash-chained audit log)
 - [x] **Phase 2:** Document upload + OCR (EasyOCR, rule-based checks)
 - [x] **Phase 3:** ML forgery detection microservice (ResNet18, ONNX export)
-- [ ] **Phase 4:** Multi-tenant polish (branding, rate limiting, RBAC)
+- [x] **Phase 4:** Multi-tenant polish (branding, rate limiting, RBAC)
 - [ ] **Phase 5:** Production deployment (Render/AWS)
 
 ## Project Structure

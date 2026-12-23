@@ -10,7 +10,9 @@ interface Props {
 
 export default function CertificateCard({ certificate, tenant, isValid }: Props) {
   const [copied, setCopied] = useState<string | null>(null)
-  const accent = tenant?.brand_color || '#D4A017'
+  const primary = tenant?.primary_color || tenant?.brand_color || '#D4A017'
+  const accent = tenant?.accent_color || primary
+  const tenantDisplayName = tenant?.display_name || tenant?.name
 
   const copy = (text: string, key: string) => {
     navigator.clipboard.writeText(text)
@@ -22,14 +24,23 @@ export default function CertificateCard({ certificate, tenant, isValid }: Props)
     <div className="relative">
       <div
         className="absolute -inset-px rounded-2xl opacity-30 blur-sm"
-        style={{ background: `linear-gradient(135deg, ${accent}, transparent)` }}
+        style={{ background: `linear-gradient(135deg, ${primary}, ${accent}, transparent)` }}
       />
       <div className="relative bg-ledger-surface border border-ledger-border rounded-2xl overflow-hidden">
         <div className="p-8 pb-6">
           <div className="flex items-start justify-between mb-6">
             <div>
               {tenant && (
-                <div className="text-ledger-muted text-sm mb-1">{tenant.name}</div>
+                <div className="flex items-center gap-2 text-ledger-muted text-sm mb-1.5">
+                  {tenant.logo_url && (
+                    <img
+                      src={tenant.logo_url}
+                      alt={tenantDisplayName || tenant.name}
+                      className="h-5 w-5 object-contain rounded bg-white p-0.5"
+                    />
+                  )}
+                  <span>{tenantDisplayName}</span>
+                </div>
               )}
               <h2 className="text-2xl font-semibold">{certificate.holder_name}</h2>
               <p className="text-ledger-muted mt-1">{certificate.cert_type}</p>
@@ -129,18 +140,36 @@ export default function CertificateCard({ certificate, tenant, isValid }: Props)
           </div>
         </div>
 
-        {certificate.qr_url && isValid && (
-          <div className="border-t border-ledger-border px-8 py-4 flex items-center gap-4">
-            <img
-              src={certificate.qr_url}
-              alt="QR Code"
-              className="w-16 h-16 rounded-lg bg-white p-1"
-            />
-            <div className="text-xs text-ledger-muted">
-              Scan to verify this certificate on any device
-            </div>
+        {(certificate.qr_url && isValid) || tenant?.support_email ? (
+          <div className="border-t border-ledger-border px-8 py-4 flex flex-wrap items-center justify-between gap-4">
+            {certificate.qr_url && isValid ? (
+              <div className="flex items-center gap-4">
+                <img
+                  src={certificate.qr_url}
+                  alt="QR Code"
+                  className="w-16 h-16 rounded-lg bg-white p-1"
+                />
+                <div className="text-xs text-ledger-muted">
+                  Scan to verify this certificate on any device
+                </div>
+              </div>
+            ) : (
+              <div />
+            )}
+            {tenant?.support_email && (
+              <div className="text-xs text-ledger-muted font-mono">
+                Questions?{' '}
+                <a
+                  href={`mailto:${tenant.support_email}`}
+                  className="hover:underline"
+                  style={{ color: primary }}
+                >
+                  {tenant.support_email}
+                </a>
+              </div>
+            )}
           </div>
-        )}
+        ) : null}
 
         <div
           className={`px-8 py-3 text-center text-sm font-medium ${

@@ -55,10 +55,54 @@ DEMO_TENANTS = [
 ]
 
 
+async def _ensure_phase4_demo_users(db) -> None:
+    """Idempotently ensure Phase 4 RBAC demo users and branding defaults exist."""
+    tenants_res = await db.execute(select(Tenant))
+    tenants_by_slug = {}
+    dirty = False
+    for tenant in tenants_res.scalars().all():
+        tenants_by_slug[tenant.slug] = tenant
+        if not tenant.display_name:
+            tenant.display_name = tenant.name
+            dirty = True
+        if not tenant.primary_color:
+            tenant.primary_color = tenant.brand_color
+            dirty = True
+        if not tenant.accent_color:
+            tenant.accent_color = tenant.brand_color
+            dirty = True
+
+    stanford = tenants_by_slug.get("stanford")
+    rbac_demo_accounts = [
+        ("platform@certverify.io", UserRole.platform_admin, None),
+        ("issuer@stanford-demo.certverify.io", UserRole.issuer, stanford.id if stanford else None),
+        ("auditor@stanford-demo.certverify.io", UserRole.auditor, stanford.id if stanford else None),
+        ("viewer@stanford-demo.certverify.io", UserRole.viewer, stanford.id if stanford else None),
+    ]
+    for email, role, tid in rbac_demo_accounts:
+        if role != UserRole.platform_admin and tid is None:
+            continue
+        existing_user = await db.execute(select(User).where(User.email == email))
+        if not existing_user.scalar_one_or_none():
+            db.add(
+                User(
+                    tenant_id=tid,
+                    email=email,
+                    password_hash=get_password_hash("demo1234"),
+                    role=role,
+                )
+            )
+            dirty = True
+
+    if dirty:
+        await db.commit()
+
+
 async def seed():
     async with async_session() as db:
         existing = await db.execute(select(Tenant).limit(1))
         if existing.scalar_one_or_none():
+            await _ensure_phase4_demo_users(db)
             print("Database already seeded, skipping.")
             return
 
@@ -66,7 +110,12 @@ async def seed():
             tenant = Tenant(
                 name=tenant_data["name"],
                 slug=tenant_data["slug"],
+                display_name=tenant_data["name"],
                 brand_color=tenant_data["brand_color"],
+                primary_color=tenant_data["brand_color"],
+                accent_color=tenant_data["brand_color"],
+                support_email=f"verify@{tenant_data['slug']}-demo.certverify.io",
+                footer_text=f"Official credential ledger for {tenant_data['name']}",
                 plan="starter",
             )
             db.add(tenant)
@@ -91,6 +140,7 @@ async def seed():
                 )
 
         await db.commit()
+        await _ensure_phase4_demo_users(db)
         print("Seed complete. Demo credentials:")
         for t in DEMO_TENANTS:
             print(f"  {t['admin_email']} / demo1234  (tenant: {t['slug']})")

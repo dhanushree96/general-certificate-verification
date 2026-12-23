@@ -1,3 +1,5 @@
+from typing import Optional
+
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -16,6 +18,17 @@ class Settings(BaseSettings):
     S3_ACCESS_KEY: str = "minioadmin"
     S3_SECRET_KEY: str = "minioadmin"
     S3_BUCKET: str = "certverify"
+
+    # Phase 4: Configurable Rate Limiting
+    RATE_LIMIT_ENABLED: bool = True
+    RATE_LIMIT_BACKEND: str = "memory"  # "memory" or "redis"
+    REDIS_URL: Optional[str] = None
+    RATE_LIMIT_AUTH_REQUESTS: int = 10
+    RATE_LIMIT_AUTH_WINDOW_SECONDS: int = 60
+    RATE_LIMIT_VERIFY_REQUESTS: int = 30
+    RATE_LIMIT_VERIFY_WINDOW_SECONDS: int = 60
+    RATE_LIMIT_UPLOAD_REQUESTS: int = 10
+    RATE_LIMIT_UPLOAD_WINDOW_SECONDS: int = 60
 
 
 settings = Settings()

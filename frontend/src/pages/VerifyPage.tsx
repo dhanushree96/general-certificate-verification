@@ -165,7 +165,9 @@ export default function VerifyPage() {
     setSelectedFile(null)
   }
 
-  const brandColor = activeTenant?.brand_color || '#D4A017'
+  const brandColor = activeTenant?.primary_color || activeTenant?.brand_color || '#D4A017'
+  const accentColor = activeTenant?.accent_color || brandColor
+  const brandDisplayName = activeTenant?.display_name || activeTenant?.name
   const canSubmit =
     mode === 'upload' ? Boolean(selectedFile) : Boolean(certNumber.trim() || selectedFile)
 
@@ -176,25 +178,28 @@ export default function VerifyPage() {
         <motion.div
           initial={{ opacity: 0, y: -10 }}
           animate={{ opacity: 1, y: 0 }}
-          className="flex items-center justify-center gap-3 mb-6"
+          className="flex flex-wrap items-center justify-center gap-3 mb-6"
         >
           {activeTenant.logo_url ? (
             <img
               src={activeTenant.logo_url}
-              alt={activeTenant.name}
-              className="h-10 w-auto object-contain rounded"
+              alt={brandDisplayName || activeTenant.name}
+              className="h-10 w-auto max-w-[140px] object-contain rounded bg-white/95 p-1"
             />
           ) : (
             <div className="w-4 h-4 rounded-full" style={{ backgroundColor: brandColor }} />
           )}
           <span className="font-mono text-sm tracking-wider uppercase text-ledger-muted">
-            Secured Verification Hub : {activeTenant.name}
+            Secured Verification Hub :{' '}
+            <span style={{ color: accentColor }}>{brandDisplayName}</span>
           </span>
         </motion.div>
       )}
 
       <div className="text-center mb-10">
-        <h1 className="text-4xl font-semibold tracking-tight mb-3">CertVerify Ledger</h1>
+        <h1 className="text-4xl font-semibold tracking-tight mb-3">
+          {brandDisplayName ? `${brandDisplayName} Ledger` : 'CertVerify Ledger'}
+        </h1>
         <p className="text-ledger-muted max-w-lg mx-auto">
           Verify credentials instantly via Certificate ID lookup, QR code scan, or document upload
           with EasyOCR extraction and rule-based integrity checks.
@@ -235,7 +240,7 @@ export default function VerifyPage() {
           <div
             className="absolute -inset-0.5 rounded-xl blur opacity-25 group-focus-within:opacity-100 transition-opacity"
             style={{
-              background: `linear-gradient(135deg, ${brandColor}, transparent)`,
+              background: `linear-gradient(135deg, ${brandColor}, ${accentColor}, transparent)`,
             }}
           />
 
@@ -455,6 +460,25 @@ export default function VerifyPage() {
           </motion.div>
         )}
       </AnimatePresence>
+
+      {/* Tenant Branded Footer Info */}
+      {activeTenant && (activeTenant.footer_text || activeTenant.support_email) && (
+        <div
+          className="mt-10 rounded-xl border bg-ledger-surface/60 px-6 py-4 flex flex-wrap items-center justify-between gap-3 text-xs font-mono text-ledger-muted"
+          style={{ borderColor: `${accentColor}40` }}
+        >
+          <span>{activeTenant.footer_text || `Verified by ${brandDisplayName}`}</span>
+          {activeTenant.support_email && (
+            <a
+              href={`mailto:${activeTenant.support_email}`}
+              className="hover:underline"
+              style={{ color: accentColor }}
+            >
+              {activeTenant.support_email}
+            </a>
+          )}
+        </div>
+      )}
     </div>
   )
 }

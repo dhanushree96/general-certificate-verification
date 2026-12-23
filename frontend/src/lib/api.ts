@@ -17,9 +17,23 @@ export interface Tenant {
   id: string
   name: string
   slug: string
+  display_name?: string | null
   logo_url: string | null
   brand_color: string
+  primary_color?: string | null
+  accent_color?: string | null
+  support_email?: string | null
+  footer_text?: string | null
   plan: string
+}
+
+export interface TenantBrandingUpdate {
+  display_name?: string | null
+  logo_url?: string | null
+  primary_color?: string | null
+  accent_color?: string | null
+  support_email?: string | null
+  footer_text?: string | null
 }
 
 export interface VerificationStep {
@@ -109,6 +123,7 @@ export interface User {
   email: string
   role: string
   tenant_id: string | null
+  tenant_slug?: string | null
 }
 
 export interface TokenResponse {
@@ -166,16 +181,32 @@ export const api = {
     })
   },
 
-  listCertificates: () => request<Certificate[]>('/api/v1/certificates'),
+  listCertificates: (tenantSlug?: string) => {
+    const qs = tenantSlug ? `?tenant_slug=${encodeURIComponent(tenantSlug)}` : ''
+    return request<Certificate[]>(`/api/v1/certificates${qs}`)
+  },
 
-  createCertificate: (data: {
-    holder_name: string
-    cert_type: string
-    issue_date: string
-    metadata?: Record<string, unknown>
-  }) =>
-    request<Certificate>('/api/v1/certificates', {
+  createCertificate: (
+    data: {
+      holder_name: string
+      cert_type: string
+      issue_date: string
+      metadata?: Record<string, unknown>
+    },
+    tenantSlug?: string
+  ) => {
+    const qs = tenantSlug ? `?tenant_slug=${encodeURIComponent(tenantSlug)}` : ''
+    return request<Certificate>(`/api/v1/certificates${qs}`, {
       method: 'POST',
+      body: JSON.stringify(data),
+    })
+  },
+
+  listTenants: () => request<Tenant[]>('/api/v1/tenants'),
+
+  updateTenantBranding: (slug: string, data: TenantBrandingUpdate) =>
+    request<Tenant>(`/api/v1/tenants/${encodeURIComponent(slug)}/branding`, {
+      method: 'PATCH',
       body: JSON.stringify(data),
     }),
 

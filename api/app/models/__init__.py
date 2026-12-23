@@ -12,7 +12,11 @@ from app.db.session import Base
 
 
 class UserRole(str, enum.Enum):
+    platform_admin = "platform_admin"
     tenant_admin = "tenant_admin"
+    issuer = "issuer"
+    auditor = "auditor"
+    viewer = "viewer"
     verifier = "verifier"
     public = "public"
 
@@ -42,8 +46,13 @@ class Tenant(Base):
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     slug: Mapped[str] = mapped_column(String(100), unique=True, nullable=False, index=True)
+    display_name: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     logo_url: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
     brand_color: Mapped[str] = mapped_column(String(7), default="#D4A017")
+    primary_color: Mapped[Optional[str]] = mapped_column(String(7), nullable=True)
+    accent_color: Mapped[Optional[str]] = mapped_column(String(7), nullable=True)
+    support_email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    footer_text: Mapped[Optional[str]] = mapped_column(String(512), nullable=True)
     plan: Mapped[str] = mapped_column(String(50), default="starter")
     created_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), server_default=func.now(), nullable=False

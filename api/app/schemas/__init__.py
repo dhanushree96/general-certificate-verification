@@ -4,7 +4,7 @@ from datetime import datetime
 from typing import Any, List, Optional
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, EmailStr, Field
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, field_validator
 
 
 class TokenResponse(BaseModel):
@@ -25,6 +25,7 @@ class UserResponse(BaseModel):
     email: str
     role: str
     tenant_id: Optional[UUID]
+    tenant_slug: Optional[str] = None
 
 
 class TenantResponse(BaseModel):
@@ -33,9 +34,45 @@ class TenantResponse(BaseModel):
     id: UUID
     name: str
     slug: str
-    logo_url: Optional[str]
+    display_name: Optional[str] = None
+    logo_url: Optional[str] = None
     brand_color: str
+    primary_color: Optional[str] = None
+    accent_color: Optional[str] = None
+    support_email: Optional[str] = None
+    footer_text: Optional[str] = None
     plan: str
+
+
+class TenantBrandingUpdate(BaseModel):
+    display_name: Optional[str] = Field(None, max_length=255)
+    logo_url: Optional[str] = Field(None, max_length=512)
+    primary_color: Optional[str] = Field(None, pattern=r"^#[0-9A-Fa-f]{6}$")
+    accent_color: Optional[str] = Field(None, pattern=r"^#[0-9A-Fa-f]{6}$")
+    support_email: Optional[EmailStr] = None
+    footer_text: Optional[str] = Field(None, max_length=512)
+
+    @field_validator("display_name", "logo_url", "footer_text", "support_email", mode="before")
+    @classmethod
+    def _empty_str_to_none(cls, v: Any) -> Any:
+        if isinstance(v, str) and not v.strip():
+            return None
+        return v.strip() if isinstance(v, str) else v
+
+    @field_validator("logo_url")
+    @classmethod
+    def _validate_logo_url(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        lower = v.lower()
+        if not (
+            lower.startswith("https://")
+            or lower.startswith("http://")
+            or lower.startswith("/")
+            or lower.startswith("data:image/")
+        ):
+            raise ValueError("logo_url must start with https://, http://, /, or data:image/")
+        return v
 
 
 class CertificateCreate(BaseModel):
