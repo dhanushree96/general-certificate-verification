@@ -2,6 +2,16 @@
 
 Multi-tenant certificate and identity-document verification platform. Institutions issue certificates with unique IDs and QR codes; anyone can verify authenticity instantly via ID lookup, QR scan, or document upload.
 
+
+## Live Demo
+
+- **Frontend (Web App):** https://certverify-frontend.onrender.com
+- **Backend API:** https://certverify-api.onrender.com
+- **API Health Check:** https://certverify-api.onrender.com/health
+
+> **Note:** Hosted on Render's free tier—services sleep after 15 minutes of inactivity, so the first request may take ~30–60 seconds to wake up.
+
+
 ## Architecture
 
 ```
