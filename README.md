@@ -5,9 +5,8 @@ Multi-tenant certificate and identity-document verification platform. Institutio
 
 ## Live Demo
 
-- **Frontend (Web App):** https://certverify-frontend-k77g.onrender.com
-- **Backend API:** https://certverify-api.onrender.com
-- **API Health Check:** https://certverify-api.onrender.com/health
+- **Live Demo:** https://certverify-frontend-k77g.onrender.com
+
 
 > **Note:** Hosted on Render's free tier—services sleep after 15 minutes of inactivity, so the first request may take ~30–60 seconds to wake up.
 
